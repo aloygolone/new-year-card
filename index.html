@@ -1,1 +1,585 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>Новогодний квест-открытка</title>
+<style>
+:root{
+  --card:rgba(255,255,255,.12);
+  --line:rgba(255,255,255,.22);
+  --text:#f8fbff;
+  --muted:#cfe0ff;
+  --accent:#ffb86b;
+  --accent2:#ff7ab6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  background:radial-gradient(circle at 20% 0%, #2a3f7a 0%, #0b1b3a 45%, #07122a 100%);
+  color:var(--text);
+  overflow-x:hidden;
+  -webkit-tap-highlight-color:transparent;
+}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.snow span{
+  position:absolute;top:-10px;color:#fff;opacity:.65;
+  animation:fall linear infinite;
+  text-shadow:0 0 8px rgba(255,255,255,.6);
+}
+@keyframes fall{
+  to{transform:translateY(110vh) rotate(360deg);opacity:.15}
+}
+#app{
+  position:relative;z-index:1;max-width:520px;margin:0 auto;
+  padding:14px 14px 28px;min-height:100vh;
+}
+.screen{display:none;animation:fade .45s ease}
+.screen.active{display:block}
+@keyframes fade{
+  from{opacity:0;transform:translateY(12px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:24px;
+  padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.28);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+h1{font-size:22px;line-height:1.2;margin:0 0 10px;letter-spacing:-.02em}
+h2{font-size:20px;line-height:1.2;margin:0 0 10px}
+p{font-size:15px;line-height:1.45;margin:0 0 12px;color:#eaf2ff}
+.muted{color:var(--muted)}
+.media{
+  width:100%;aspect-ratio:1/1;border-radius:22px;overflow:hidden;
+  background:linear-gradient(135deg,rgba(255,184,107,.25),rgba(255,122,182,.25),rgba(120,180,255,.25));
+  display:grid;place-items:center;margin-bottom:14px;position:relative;
+  border:1px solid rgba(255,255,255,.18);
+}
+.media video,.media img{width:100%;height:100%;object-fit:cover;display:block}
+.media img{display:none}
+.media .fallback{
+  display:none;font-size:64px;line-height:1;text-align:center;
+  filter:drop-shadow(0 8px 18px rgba(0,0,0,.25));
+}
+.btn{
+  display:flex;align-items:center;justify-content:center;width:100%;
+  min-height:56px;border:0;border-radius:18px;padding:12px 16px;
+  font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;
+  transition:transform .15s ease, filter .15s ease, opacity .15s ease;
+  color:#2a1235;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  box-shadow:0 12px 28px rgba(255,122,182,.25);
+}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+.btn-ghost{
+  background:rgba(255,255,255,.12);color:#fff;
+  border:1px solid var(--line);box-shadow:none;
+}
+.btn + .btn{margin-top:10px}
+.progress-label{
+  display:flex;justify-content:space-between;font-size:13px;
+  color:var(--muted);margin:0 0 6px;
+}
+.progress{
+  height:14px;border-radius:999px;background:rgba(255,255,255,.14);
+  overflow:hidden;margin-bottom:12px;border:1px solid rgba(255,255,255,.14);
+}
+.progress-fill{
+  height:100%;width:0%;border-radius:999px;
+  background:linear-gradient(90deg,#62e6a5,#ffb86b);
+  transition:width .35s ease;
+}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item{
+  min-height:104px;border:1px solid var(--line);border-radius:18px;
+  background:rgba(255,255,255,.10);color:#fff;font-family:inherit;
+  font-size:13px;font-weight:700;line-height:1.15;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;padding:8px;cursor:pointer;text-align:center;
+  transition:background .2s ease,border-color .2s ease,transform .15s ease;
+}
+.item .emoji{font-size:30px;line-height:1}
+.item:active{transform:scale(.97)}
+.item.correct{background:rgba(98,230,165,.22);border-color:rgba(98,230,165,.85)}
+.item.wrong{animation:shake .38s ease}
+.item:disabled{opacity:.82;cursor:default}
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-7px)}
+  40%{transform:translateX(7px)}
+  60%{transform:translateX(-5px)}
+  80%{transform:translateX(5px)}
+}
+.comment{
+  min-height:42px;margin:12px 0 0;font-size:14px;line-height:1.35;
+  color:#fff;background:rgba(255,255,255,.08);border-radius:14px;
+  padding:10px 12px;border:1px solid rgba(255,255,255,.10);
+}
+.board{
+  margin:12px 0 10px;padding:10px;border-radius:18px;
+  background:rgba(0,0,0,.14);border:1px solid rgba(255,255,255,.12);
+}
+.word{display:flex;justify-content:center;gap:4px;margin:8px 0}
+.cell{
+  width:30px;height:38px;border-radius:10px;display:grid;place-items:center;
+  font-size:18px;font-weight:900;background:rgba(255,255,255,.10);
+  border:1px solid rgba(255,255,255,.18);color:#fff;
+}
+.cell.open{
+  background:linear-gradient(135deg,#ffb86b,#ff7ab6);
+  color:#2a1235;border-color:transparent;
+  box-shadow:0 6px 14px rgba(255,122,182,.22);
+}
+.keyboard{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.key{
+  min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.18);
+  background:rgba(255,255,255,.12);color:#fff;font-family:inherit;
+  font-size:17px;font-weight:900;cursor:pointer;
+  transition:background .15s ease,transform .1s ease,opacity .15s ease;
+}
+.key:active{transform:scale(.96)}
+.key.correct{background:#4ade80;color:#052e16;border-color:transparent}
+.key.wrong{background:#64748b;color:#cbd5e1;border-color:transparent}
+.key:disabled{opacity:.86;cursor:default}
+.bonus{
+  max-height:0;overflow:hidden;
+  transition:max-height .45s ease, opacity .35s ease, margin .35s ease;
+  opacity:0;margin-top:0;
+}
+.bonus.open{max-height:220px;opacity:1;margin-top:12px}
+.bonus-inner{
+  background:rgba(255,255,255,.10);border:1px dashed rgba(255,255,255,.35);
+  border-radius:18px;padding:14px;font-size:15px;line-height:1.4;
+}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.confetti span{
+  position:absolute;top:-24px;font-size:18px;
+  animation:confettiFall linear forwards;
+}
+@keyframes confettiFall{
+  to{transform:translateY(110vh) rotate(720deg);opacity:0}
+}
+.small{font-size:12px;color:var(--muted);line-height:1.35}
+</style>
+</head>
+<body>
+<div class="snow" id="snow"></div>
 
+<main id="app">
+
+  <!-- ЭКРАН 1 -->
+  <section class="screen active" id="screen1">
+    <div class="card">
+      <div class="media" id="startMedia">
+        <video id="startVideo" autoplay loop muted playsinline>
+          <source src="start.mp4" type="video/mp4">
+        </video>
+        <img id="startImg" src="start.gif" alt="Новогодняя иллюстрация">
+        <div class="fallback" id="startFallback">🧣⛸️🍊</div>
+      </div>
+      <h1>Экстренный сбор</h1>
+      <p>Тревога! Каток простаивает, а кое-кто решил приболеть прямо перед Новым годом. Чтобы выйти на лед в январе, нужно срочно собрать лечебный набор. Готова?</p>
+      <button class="btn" id="startBtn">Начать сбор</button>
+    </div>
+  </section>
+
+  <!-- ЭКРАН 2 -->
+  <section class="screen" id="screen2">
+    <div class="card">
+      <h2>Шаг 1. Собери аптечку</h2>
+      <div class="progress-label">
+        <span>Готовность к катку</span>
+        <span id="progressText">0%</span>
+      </div>
+      <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="grid" id="itemsGrid"></div>
+      <div class="comment" id="itemComment">Нажимай на карточки. Что действительно поможет собраться на каток?</div>
+      <button class="btn" id="toWordBtn" disabled>К секретному ингредиенту →</button>
+    </div>
+  </section>
+
+  <!-- ЭКРАН 3 -->
+  <section class="screen" id="screen3">
+    <div class="card">
+      <h2>Шаг 2. Поле чудес</h2>
+      <p>Аптечка почти готова, но без трех главных компонентов на лед не пустят. Вчера ты легко взломала мой шифр — справишься и с этим?</p>
+      <div class="board" id="board"></div>
+      <div class="comment" id="wordComment">Открывай буквы. Если буквы нет — подскажу «холодно / тепло / горячо».</div>
+      <div class="keyboard" id="keyboard"></div>
+      <button class="btn" id="toFinalBtn" disabled style="margin-top:12px">Получить допуск на лед!</button>
+    </div>
+  </section>
+
+  <!-- ЭКРАН 4 -->
+  <section class="screen" id="screen4">
+    <div class="card">
+      <div class="media" id="finishMedia">
+        <video id="finishVideo" autoplay loop muted playsinline>
+          <source src="finish.mp4" type="video/mp4">
+        </video>
+        <img id="finishImg" src="finish.gif" alt="Новогодняя иллюстрация">
+        <div class="fallback" id="finishFallback">🎉❄️✨</div>
+      </div>
+      <h2>С Новым годом!</h2>
+      <p>Миссия выполнена, допуск на лед получен! Отличного вечера и с наступающим Новым годом! Желаю, чтобы простуда прошла за одну ночь, в новом году не было никаких падений, а впереди ждало много классных поводов для улыбок. Выздоравливай ✨</p>
+      <button class="btn btn-ghost" id="bonusBtn">Открыть секретный бонус</button>
+      <div class="bonus" id="bonus">
+        <div class="bonus-inner">Купон на горячий чай или кофе после катка, когда окончательно поправишься 😉</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(function(){
+  'use strict';
+
+  /* Снежинки на фоне */
+  var snow = document.getElementById('snow');
+  var flakes = ['❄️','❅','❆','•','✧'];
+  for (var i = 0; i < 34; i++) {
+    var s = document.createElement('span');
+    s.textContent = flakes[i % flakes.length];
+    s.style.left = (Math.random() * 100) + '%';
+    s.style.fontSize = (10 + Math.random() * 14) + 'px';
+    s.style.animationDuration = (7 + Math.random() * 8) + 's';
+    s.style.animationDelay = (-Math.random() * 10) + 's';
+    snow.appendChild(s);
+  }
+
+  function showScreen(id){
+    var screens = document.querySelectorAll('.screen');
+    for (var i = 0; i < screens.length; i++) {
+      screens[i].classList.remove('active');
+    }
+    var el = document.getElementById(id);
+    if (el) el.classList.add('active');
+    window.scrollTo(0, 0);
+  }
+
+  /* Медиа: video -> gif -> jpg -> эмодзи */
+  function initMedia(prefix){
+    var v = document.getElementById(prefix + 'Video');
+    var img = document.getElementById(prefix + 'Img');
+    var fb = document.getElementById(prefix + 'Fallback');
+    if (!v || !img || !fb) return;
+
+    var source = v.querySelector('source');
+    var triedJpg = false;
+
+    function useFallback(){
+      v.style.display = 'none';
+      img.style.display = 'none';
+      fb.style.display = 'block';
+    }
+
+    function useImage(){
+      v.style.display = 'none';
+
+      if (img.complete && img.naturalWidth === 0) {
+        if (!triedJpg) {
+          triedJpg = true;
+          img.src = prefix + '.jpg';
+          img.style.display = 'block';
+          fb.style.display = 'none';
+          return;
+        }
+        useFallback();
+        return;
+      }
+
+      img.style.display = 'block';
+      fb.style.display = 'none';
+    }
+
+    v.addEventListener('error', useImage);
+    if (source) source.addEventListener('error', useImage);
+
+    v.addEventListener('loadeddata', function(){
+      v.style.display = 'block';
+      img.style.display = 'none';
+      fb.style.display = 'none';
+    });
+
+    img.addEventListener('load', function(){
+      if (v.style.display === 'none') {
+        img.style.display = 'block';
+        fb.style.display = 'none';
+      }
+    });
+
+    img.addEventListener('error', function(){
+      if (v.style.display === 'none') {
+        if (!triedJpg) {
+          triedJpg = true;
+          img.src = prefix + '.jpg';
+          img.style.display = 'block';
+          fb.style.display = 'none';
+        } else {
+          useFallback();
+        }
+      }
+    });
+  }
+
+  initMedia('start');
+  initMedia('finish');
+
+  /* ЭКРАН 2: аптечка */
+  var progress = 0;
+  var itemComment = document.getElementById('itemComment');
+  var progressText = document.getElementById('progressText');
+  var progressFill = document.getElementById('progressFill');
+  var toWordBtn = document.getElementById('toWordBtn');
+
+  var items = [
+    {emoji:'☕', label:'Чай с малиной', ok:true, msg:'Согревает и лечит!'},
+    {emoji:'🧣', label:'Вязаный шарф', ok:true, msg:'Связано с душой, горло под защитой!'},
+    {emoji:'🍊', label:'Мандарины', ok:true, msg:'Витамин С и новогодний вайб!'},
+    {emoji:'⛸️', label:'Коньки', ok:true, msg:'Главный транспорт января готов!'},
+    {emoji:'🧊', label:'Лед из морозилки', ok:false, msg:'Ой нет, льда нам и на катке хватит!'},
+    {emoji:'📱', label:'Сидеть в телефоне до утра', ok:false, msg:'Отставить! Сон — лучшее лекарство!'}
+  ];
+
+  var grid = document.getElementById('itemsGrid');
+  items.forEach(function(it){
+    var b = document.createElement('button');
+    b.className = 'item';
+    b.type = 'button';
+    b.innerHTML = '<span class="emoji">' + it.emoji + '</span><span>' + it.label + '</span>';
+
+    b.addEventListener('click', function(){
+      if (it.ok) {
+        if (b.classList.contains('correct')) return;
+        b.classList.add('correct');
+        b.disabled = true;
+        progress += 25;
+        if (progress > 100) progress = 100;
+        progressText.textContent = progress + '%';
+        progressFill.style.width = progress + '%';
+        itemComment.textContent = it.msg;
+
+        if (progress === 100) {
+          toWordBtn.disabled = false;
+          itemComment.textContent = 'Аптечка собрана! Можно двигаться дальше.';
+        }
+      } else {
+        b.classList.remove('wrong');
+        void b.offsetWidth;
+        b.classList.add('wrong');
+        itemComment.textContent = it.msg;
+      }
+    });
+
+    grid.appendChild(b);
+  });
+
+  document.getElementById('startBtn').addEventListener('click', function(){
+    showScreen('screen2');
+  });
+
+  toWordBtn.addEventListener('click', function(){
+    showScreen('screen3');
+  });
+
+  /* ЭКРАН 3: Поле чудес */
+  var WORDS = ['МАЛИНА', 'ЗДОРОВЬЕ', 'МАНДАРИН'];
+
+  // ВАЖНО: алфавит БЕЗ Ё, чтобы не путать дистанции.
+  var ALPHABET = 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
+
+  // 20 букв: все нужные + лишние для интереса.
+  var KEYS = ['А','Б','В','Г','Д','Е','Ж','З','И','К','Л','М','Н','О','П','Р','С','Т','У','Ь'];
+
+  // Первые буквы уже открыты: М и З.
+  var guessed = new Set(['М','З']);
+  var wrong = new Set();
+
+  var board = document.getElementById('board');
+  var keyboard = document.getElementById('keyboard');
+  var wordComment = document.getElementById('wordComment');
+  var toFinalBtn = document.getElementById('toFinalBtn');
+  var confettiDone = false;
+
+  function letterInAnyWord(letter){
+    for (var i = 0; i < WORDS.length; i++) {
+      if (WORDS[i].indexOf(letter) !== -1) return true;
+    }
+    return false;
+  }
+
+  function allOpen(){
+    for (var i = 0; i < WORDS.length; i++) {
+      var w = WORDS[i];
+      for (var j = 0; j < w.length; j++) {
+        if (j === 0) continue;
+        if (!guessed.has(w[j])) return false;
+      }
+    }
+    return true;
+  }
+
+  function renderBoard(){
+    board.innerHTML = '';
+    WORDS.forEach(function(w){
+      var row = document.createElement('div');
+      row.className = 'word';
+
+      for (var i = 0; i < w.length; i++) {
+        var ch = w[i];
+        var cell = document.createElement('div');
+        cell.className = 'cell';
+
+        if (i === 0 || guessed.has(ch)) {
+          cell.classList.add('open');
+          cell.textContent = ch;
+        }
+
+        row.appendChild(cell);
+      }
+
+      board.appendChild(row);
+    });
+  }
+
+  function renderKeyboard(){
+    keyboard.innerHTML = '';
+
+    KEYS.forEach(function(ch){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'key';
+      b.textContent = ch;
+
+      if (guessed.has(ch)) {
+        b.classList.add('correct');
+        b.disabled = true;
+      }
+
+      if (wrong.has(ch)) {
+        b.classList.add('wrong');
+        b.disabled = true;
+      }
+
+      b.addEventListener('click', function(){
+        press(ch);
+      });
+
+      keyboard.appendChild(b);
+    });
+  }
+
+  function neededLetters(){
+    var set = new Set();
+
+    WORDS.forEach(function(w){
+      for (var i = 0; i < w.length; i++) {
+        var ch = w[i];
+        if (i === 0) continue;
+        if (!guessed.has(ch)) set.add(ch);
+      }
+    });
+
+    return Array.from(set);
+  }
+
+  function distanceHint(letter){
+    var need = neededLetters();
+
+    if (!need.length) {
+      return '❄️ Холодно! Попробуй поискать в другой части алфавита, ты справишься!';
+    }
+
+    var pos = ALPHABET.indexOf(letter);
+    var best = 999;
+
+    for (var i = 0; i < need.length; i++) {
+      var p = ALPHABET.indexOf(need[i]);
+      if (p === -1 || pos === -1) continue;
+      var d = Math.abs(pos - p);
+      if (d < best) best = d;
+    }
+
+    if (best === 1) return '🔥 Горячо! Нужная буква совсем по соседству!';
+    if (best === 2) return '☀️ Тепло! Ты очень близко, буквально через одну букву!';
+    return '❄️ Холодно! Попробуй поискать в другой части алфавита, ты справишься!';
+  }
+
+  function confetti(){
+    if (confettiDone) return;
+    confettiDone = true;
+
+    var box = document.createElement('div');
+    box.className = 'confetti';
+    document.body.appendChild(box);
+
+    var chars = ['❄️','✨','🎉','🍊','⛸️','💛','🎊'];
+
+    for (var i = 0; i < 80; i++) {
+      var s = document.createElement('span');
+      s.textContent = chars[i % chars.length];
+      s.style.left = (Math.random() * 100) + '%';
+      s.style.fontSize = (14 + Math.random() * 18) + 'px';
+      s.style.animationDuration = (2.6 + Math.random() * 2.8) + 's';
+      s.style.animationDelay = (Math.random() * 0.8) + 's';
+      box.appendChild(s);
+    }
+
+    setTimeout(function(){
+      if (box.parentNode) box.parentNode.removeChild(box);
+    }, 6500);
+  }
+
+  function press(ch){
+    if (guessed.has(ch) || wrong.has(ch)) return;
+
+    if (letterInAnyWord(ch)) {
+      guessed.add(ch);
+      wordComment.textContent = 'Есть такая буква!';
+      renderBoard();
+      renderKeyboard();
+
+      if (allOpen()) {
+        wordComment.textContent = 'Все слова открыты! Допуск на лед получен 🎉';
+        toFinalBtn.disabled = false;
+        confetti();
+      }
+    } else {
+      wrong.add(ch);
+      wordComment.textContent = distanceHint(ch);
+
+      board.classList.remove('shake');
+      void board.offsetWidth;
+      board.style.animation = 'shake .38s ease';
+      setTimeout(function(){
+        board.style.animation = '';
+      }, 420);
+
+      renderKeyboard();
+    }
+  }
+
+  renderBoard();
+  renderKeyboard();
+
+  toFinalBtn.addEventListener('click', function(){
+    showScreen('screen4');
+  });
+
+  /* Экран 4: бонус */
+  var bonusBtn = document.getElementById('bonusBtn');
+  var bonus = document.getElementById('bonus');
+
+  bonusBtn.addEventListener('click', function(){
+    bonus.classList.toggle('open');
+    bonusBtn.textContent = bonus.classList.contains('open')
+      ? 'Скрыть бонус'
+      : 'Открыть секретный бонус';
+  });
+
+})();
+</script>
+</body>
+</html>
