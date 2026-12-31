@@ -53,7 +53,6 @@ h2{font-size:20px;line-height:1.2;margin:0 0 10px}
 p{font-size:15px;line-height:1.45;margin:0 0 12px;color:#eaf2ff}
 .muted{color:var(--muted)}
 
-/* Окно под видео: видео всегда внутри и ничего не обрезается */
 .media{
   position:relative;
   width:100%;
@@ -93,6 +92,34 @@ p{font-size:15px;line-height:1.45;margin:0 0 12px;color:#eaf2ff}
   line-height:1;
   text-align:center;
   filter:drop-shadow(0 8px 18px rgba(0,0,0,.25));
+}
+.media .loading-hint{
+  position:absolute;
+  bottom:12px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:3;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 12px;
+  border-radius:999px;
+  background:rgba(7,18,42,.65);
+  border:1px solid rgba(255,255,255,.18);
+  color:#fff;
+  font-size:12px;
+  line-height:1.2;
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+  white-space:nowrap;
+  pointer-events:none;
+  transition:opacity .3s ease, visibility .3s ease;
+}
+.media .loading-hint.hidden{opacity:0;visibility:hidden}
+.spin{display:inline-block;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{
+  0%,100%{transform:scale(1);opacity:.8}
+  50%{transform:scale(1.18);opacity:1}
 }
 
 .btn{
@@ -207,13 +234,14 @@ p{font-size:15px;line-height:1.45;margin:0 0 12px;color:#eaf2ff}
     <div class="card">
       <div class="media" id="startMedia">
         <div class="fallback" id="startFallback">🧣⛸️🍊</div>
+        <div class="loading-hint" id="startLoading"><span class="spin">⏳</span> Загружаю анимацию…</div>
         <video id="startVideo" autoplay loop muted playsinline webkit-playsinline preload="auto">
           <source src="start.mp4" type="video/mp4">
         </video>
       </div>
       <h1>Экстренный сбор</h1>
       <p>Тревога! Каток простаивает, а кое-кто решил приболеть прямо перед Новым годом. Чтобы выйти на лед в январе, нужно срочно собрать лечебный набор. Готова?</p>
-      <button class="btn" id="startBtn">Начать сбор</button>
+      <button class="btn" id="startBtn" disabled>Начать сбор</button>
     </div>
   </section>
 
@@ -249,7 +277,8 @@ p{font-size:15px;line-height:1.45;margin:0 0 12px;color:#eaf2ff}
     <div class="card">
       <div class="media" id="finishMedia">
         <div class="fallback" id="finishFallback">🎉❄️✨</div>
-        <video id="finishVideo" autoplay loop muted playsinline webkit-playsinline preload="auto">
+        <div class="loading-hint" id="finishLoading"><span class="spin">⏳</span> Загружаю анимацию…</div>
+        <video id="finishVideo" loop muted playsinline webkit-playsinline preload="none">
           <source src="finish.mp4" type="video/mp4">
         </video>
       </div>
@@ -281,69 +310,175 @@ p{font-size:15px;line-height:1.45;margin:0 0 12px;color:#eaf2ff}
     snow.appendChild(s);
   }
 
-  /* Запуск видео с обходом блокировки автозапуска */
   function tryPlay(v){
     if (!v) return;
     v.muted = true;
     try {
       var p = v.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(function(){});
-      }
+      if (p && typeof p.catch === 'function') p.catch(function(){});
     } catch (e) {}
   }
 
-  function setupVideo(videoId, fallbackId){
-    var v = document.getElementById(videoId);
-    var fb = document.getElementById(fallbackId);
-    if (!v) return;
+  var startBtn = document.getElementById('startBtn');
+  var startVideo = document.getElementById('startVideo');
+  var startFallback = document.getElementById('startFallback');
+  var startLoading = document.getElementById('startLoading');
+  var finishVideo = document.getElementById('finishVideo');
+  var finishFallback = document.getElementById('finishFallback');
+  var finishLoading = document.getElementById('finishLoading');
 
+  var startReady = false;
+  var startDone = false;
+  var finishPreloadStarted = false;
+  var finishActivated = false;
+  var finishReady = false;
+
+  /* Настраиваем атрибуты видео */
+  [startVideo, finishVideo].forEach(function(v){
+    if (!v) return;
     v.muted = true;
     v.defaultMuted = true;
     v.playsInline = true;
     v.setAttribute('muted', '');
     v.setAttribute('playsinline', '');
     v.setAttribute('webkit-playsinline', '');
+  });
 
-    function ready(){
-      v.classList.add('ready');
-      if (fb) fb.style.display = 'none';
-    }
-    function failed(){
-      v.classList.remove('ready');
-      if (fb) fb.style.display = 'grid';
-    }
-
-    ['loadeddata', 'canplay', 'playing'].forEach(function(ev){
-      v.addEventListener(ev, function(){
-        ready();
-        tryPlay(v);
-      });
-    });
-
-    v.addEventListener('error', failed);
-    var src = v.querySelector('source');
-    if (src) src.addEventListener('error', failed);
-
-    if (v.readyState >= 2) {
-      ready();
-      tryPlay(v);
-    }
-
-    setTimeout(function(){ tryPlay(v); }, 150);
-    setTimeout(function(){ tryPlay(v); }, 700);
-    setTimeout(function(){ tryPlay(v); }, 1800);
+  function preloadFinish(){
+    if (finishPreloadStarted || !finishVideo) return;
+    finishPreloadStarted = true;
+    try {
+      finishVideo.preload = 'auto';
+      finishVideo.load();
+    } catch (e) {}
   }
 
-  setupVideo('startVideo', 'startFallback');
-  setupVideo('finishVideo', 'finishFallback');
+  function enableStart(){
+    if (!startBtn.disabled) return;
+    startBtn.disabled = false;
+    preloadFinish();
+  }
 
+  /* Стартовое видео */
+  (function setupStart(){
+    function markReady(){
+      if (startReady) return;
+      startReady = true;
+      startVideo.classList.add('ready');
+      if (startFallback) startFallback.style.display = 'none';
+      if (startLoading) startLoading.classList.add('hidden');
+      enableStart();
+      tryPlay(startVideo);
+      preloadFinish();
+    }
+
+    function markSlowOrError(text){
+      if (startReady) return;
+      if (startLoading) {
+        startLoading.innerHTML = text;
+      }
+      enableStart();
+    }
+
+    ['loadeddata','canplay','playing'].forEach(function(ev){
+      startVideo.addEventListener(ev, markReady);
+    });
+
+    startVideo.addEventListener('error', function(){
+      markSlowOrError('Видео не загрузилось — можно продолжать');
+    });
+    var src = startVideo.querySelector('source');
+    if (src) {
+      src.addEventListener('error', function(){
+        markSlowOrError('Видео не загрузилось — можно продолжать');
+      });
+    }
+
+    if (startVideo.readyState >= 2) {
+      markReady();
+    }
+
+    setTimeout(function(){ tryPlay(startVideo); }, 100);
+    setTimeout(function(){ tryPlay(startVideo); }, 600);
+    setTimeout(function(){ tryPlay(startVideo); }, 1500);
+
+    /* 15 секунд: если видео не загрузилось — разблокируем кнопку */
+    setTimeout(function(){
+      if (!startReady && !startDone) {
+        startDone = true;
+        if (startLoading) {
+          startLoading.innerHTML = 'Видео грузится медленно — уже можно нажать «Начать сбор»';
+        }
+        enableStart();
+      }
+    }, 15000);
+  })();
+
+  /* Финальное видео: обработчики вешаем заранее, но загрузка начнётся только в preloadFinish() */
+  (function setupFinish(){
+    function markReady(){
+      if (finishReady) return;
+      finishReady = true;
+      finishVideo.classList.add('ready');
+      if (finishFallback) finishFallback.style.display = 'none';
+      if (finishLoading) finishLoading.classList.add('hidden');
+      if (document.getElementById('screen4').classList.contains('active')) {
+        tryPlay(finishVideo);
+      }
+    }
+
+    ['loadeddata','canplay','playing'].forEach(function(ev){
+      finishVideo.addEventListener(ev, markReady);
+    });
+
+    finishVideo.addEventListener('error', function(){
+      if (!finishReady && finishLoading) {
+        finishLoading.innerHTML = 'Видео не загрузилось';
+      }
+    });
+    var src = finishVideo.querySelector('source');
+    if (src) {
+      src.addEventListener('error', function(){
+        if (!finishReady && finishLoading) {
+          finishLoading.innerHTML = 'Видео не загрузилось';
+        }
+      });
+    }
+
+    if (finishVideo.readyState >= 2) {
+      markReady();
+    }
+  })();
+
+  function activateFinishVideo(){
+    if (!finishVideo) return;
+    preloadFinish();
+    if (finishReady) {
+      tryPlay(finishVideo);
+      return;
+    }
+    if (finishActivated) return;
+    finishActivated = true;
+
+    if (finishLoading) finishLoading.classList.remove('hidden');
+    setTimeout(function(){ tryPlay(finishVideo); }, 100);
+    setTimeout(function(){ tryPlay(finishVideo); }, 500);
+    setTimeout(function(){ tryPlay(finishVideo); }, 1200);
+
+    setTimeout(function(){
+      if (!finishReady && finishLoading) {
+        finishLoading.innerHTML = 'Анимация ещё грузится…';
+      }
+    }, 15000);
+  }
+
+  /* Разблокировка автозапуска по первому касанию */
   var unlocked = false;
   function unlockVideos(){
     if (unlocked) return;
     unlocked = true;
-    tryPlay(document.getElementById('startVideo'));
-    tryPlay(document.getElementById('finishVideo'));
+    tryPlay(startVideo);
+    if (finishPreloadStarted) tryPlay(finishVideo);
   }
   ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(function(ev){
     document.addEventListener(ev, unlockVideos, { passive: true });
@@ -367,11 +502,15 @@ p{font-size:15px;line-height:1.45;margin:0 0 12px;color:#eaf2ff}
     var el = document.getElementById(id);
     if (el) {
       el.classList.add('active');
-      var v = el.querySelector('video');
-      if (v) {
-        tryPlay(v);
-        setTimeout(function(){ tryPlay(v); }, 80);
-        setTimeout(function(){ tryPlay(v); }, 400);
+      if (id === 'screen4') {
+        activateFinishVideo();
+      } else {
+        var v = el.querySelector('video');
+        if (v) {
+          tryPlay(v);
+          setTimeout(function(){ tryPlay(v); }, 80);
+          setTimeout(function(){ tryPlay(v); }, 400);
+        }
       }
     }
     window.scrollTo(0, 0);
@@ -426,7 +565,8 @@ p{font-size:15px;line-height:1.45;margin:0 0 12px;color:#eaf2ff}
     grid.appendChild(b);
   });
 
-  document.getElementById('startBtn').addEventListener('click', function(){
+  startBtn.addEventListener('click', function(){
+    preloadFinish();
     showScreen('screen2');
   });
 
@@ -586,6 +726,7 @@ p{font-size:15px;line-height:1.45;margin:0 0 12px;color:#eaf2ff}
   renderKeyboard();
 
   toFinalBtn.addEventListener('click', function(){
+    preloadFinish();
     showScreen('screen4');
   });
 
